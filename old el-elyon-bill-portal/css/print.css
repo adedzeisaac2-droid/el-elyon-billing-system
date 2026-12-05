@@ -1,0 +1,70 @@
+@page{size:A4 landscape;margin:6mm}
+*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;box-sizing:border-box}
+html,body{margin:0!important;padding:0!important;width:100%!important;background:#fff!important;font-family:Arial,Helvetica,sans-serif}
+.sidebar,.top-header,.content-body,.toast,.main-content{display:none!important}
+#print-section{display:block!important;width:100%!important}
+.bill-page{width:100%;height:198mm;display:grid;grid-template-columns:1fr 1fr;gap:5mm;page-break-after:always;break-after:page;overflow:hidden}
+.bill-page:last-child{page-break-after:auto;break-after:auto}
+.bill-slip{height:198mm;min-width:0;border:1px solid #b8b3c3;padding:4mm 4mm 3mm;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#fff}
+.bill-slip:after{content:"";position:absolute;inset:1.5mm;border:1px solid #eeeaf3;pointer-events:none}
+.bill-head{display:grid;grid-template-columns:20mm 1fr;gap:2.5mm;align-items:center;border-bottom:2px solid #321064;padding:0 0 2.5mm}
+.bill-logo,.bill-logo-placeholder{width:18mm;height:18mm;object-fit:contain}
+.bill-logo-placeholder{border:1px solid #d9d0e7;border-radius:50%;display:grid;place-items:center;color:#5424a8;font:bold 18pt Georgia}
+.bill-school{text-align:center;min-width:0}
+.bill-school h1{font:bold 12pt Arial,sans-serif;letter-spacing:.15px;color:#211538;margin:0 0 1mm;text-transform:uppercase}
+.bill-school p{font:6.4pt Arial,sans-serif;color:#494453;margin:.4mm 0}
+.bill-title{text-align:center;margin:2.3mm 0 2mm;font:bold 8.5pt Arial,sans-serif;color:#321064;text-transform:uppercase;letter-spacing:.3px}
+.bill-meta{display:grid;grid-template-columns:1fr 1fr;border:1px solid #aaa5b3;margin-bottom:2.5mm}
+.meta-cell{display:grid;grid-template-columns:19mm 1fr;min-height:6mm;border-bottom:1px solid #d1cdd6}
+.meta-cell:nth-last-child(-n+2){border-bottom:0}
+.meta-cell:nth-child(odd){border-right:1px solid #d1cdd6}
+.meta-label{padding:1.1mm 1.4mm;background:#f0edf5;font:bold 6pt Arial;color:#373044;border-right:1px solid #d1cdd6}
+.meta-value{padding:1.1mm 1.4mm;font:bold 6.2pt Arial;color:#201d29;text-transform:uppercase;overflow-wrap:anywhere}
+.bill-table{width:100%;border-collapse:collapse;font:6.5pt Arial,sans-serif}
+.bill-table th{background:#30263d;color:#fff;padding:1.5mm 1.7mm;text-align:left;font:bold 6.3pt Arial;letter-spacing:.25px}
+.bill-table th:first-child,.bill-table td:first-child{width:9%;text-align:center}
+.bill-table th:last-child,.bill-table td:last-child{width:30%;text-align:right}
+.bill-table td{border:1px solid #d0ccd5;padding:1.15mm 1.7mm;color:#282432}
+.bill-table tbody tr:nth-child(even){background:#f3f1f5}
+.bill-table .amount{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bill-table .subtotal-row td{background:#e9e5ef;font-weight:bold;border-top:1.3px solid #6b5a80}
+.bill-total-block{margin-top:1.8mm}
+.bill-adjustment,.bill-total{display:flex;justify-content:space-between;align-items:center;padding:1.8mm 2.5mm;font-size:7pt;font-weight:bold}
+.bill-adjustment{border:1px solid #c9c6d1;border-bottom:0}
+.bill-total{background:#30263d;color:#fff;font-size:8pt}
+.amount-words{background:#f2eff6;border:1px solid #d5cfdf;padding:1.8mm 2.5mm;margin-top:1.8mm}
+.amount-words strong{display:block;font:bold 5.8pt Arial;text-decoration:underline;margin-bottom:.8mm}
+.amount-words span{font:italic 6.2pt Arial;line-height:1.3}
+.bill-bottom{flex:1 1 auto;display:flex;flex-direction:column;margin-top:0}
+.account-box{text-align:center;border-top:1px solid #d8d3df;padding-top:1.6mm;margin-top:2.2mm}
+.account-box strong{font:bold 5.8pt Arial;color:#30263d;text-decoration:underline}
+.account-box p{font:5.8pt Arial;margin:.8mm 0;line-height:1.3;white-space:pre-line}
+.bill-note{text-align:center;font:italic 5.8pt Arial;color:#514b5c;margin-top:1.4mm}
+.bill-footer{border-top:1px solid #30263d;margin-top:auto;padding-top:1.2mm;display:flex;justify-content:space-between;gap:2mm;font:5.2pt Arial;color:#625c6b}
+.bill-footer span:last-child{text-align:right}
+.empty-half{visibility:hidden}
+
+/* Master bill broadsheet */
+.broadsheet{width:100%;font-family:Arial,Helvetica,sans-serif;color:#201d29}
+.broadsheet-head{text-align:center;border-bottom:2.5px solid #321064;padding-bottom:3mm;margin-bottom:4mm}
+.broadsheet-head h1{font:bold 15pt Arial;margin:0 0 1mm;text-transform:uppercase;letter-spacing:.4px;color:#211538}
+.broadsheet-head p{font:7pt Arial;margin:.6mm 0;color:#494453}
+.broadsheet-head h2{font:bold 11pt Arial;margin:2.5mm 0 1mm;color:#321064;letter-spacing:.6px}
+.broadsheet-class{margin-bottom:5mm;page-break-inside:avoid;break-inside:avoid}
+.broadsheet-class-title{display:flex;justify-content:space-between;align-items:center;background:#30263d;color:#fff;margin:0;padding:1.7mm 2.5mm;font:bold 9pt Arial;text-transform:uppercase;letter-spacing:.4px}
+.broadsheet-class-title span:last-child{font:normal 7pt Arial;color:#d8d2e6;letter-spacing:0}
+.broadsheet-table{width:100%;border-collapse:collapse;font:7pt Arial}
+.broadsheet-table thead{display:table-header-group}
+.broadsheet-table th{background:#e9e5ef;color:#2c2438;border:1px solid #b9b3c4;padding:1.4mm 1.7mm;text-align:right;font:bold 6.6pt Arial;text-transform:uppercase;letter-spacing:.2px}
+.broadsheet-table th:first-child,.broadsheet-table th:nth-child(2){text-align:left}
+.broadsheet-table th:first-child{width:9mm;text-align:center}
+.broadsheet-table td{border:1px solid #cdc8d6;padding:1.3mm 1.7mm;color:#2a2635}
+.broadsheet-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.broadsheet-table td:first-child{text-align:center}
+.broadsheet-table td.name{font-weight:bold}
+.broadsheet-table td.total{font-weight:bold}
+.broadsheet-table tbody tr:nth-child(even){background:#f4f2f7}
+.broadsheet-table .class-subtotal td{background:#e9e5ef;font-weight:bold;text-align:right;border-top:1.4px solid #6b5a80;letter-spacing:.3px}
+.broadsheet-grand{display:flex;justify-content:space-between;align-items:center;gap:4mm;background:#30263d;color:#fff;font:bold 11pt Arial;padding:3.2mm 4mm;margin-top:2mm}
+.broadsheet-foot{display:flex;justify-content:space-between;gap:4mm;border-top:1px solid #30263d;margin-top:3mm;padding-top:1.5mm;font:6.4pt Arial;color:#625c6b}
+.broadsheet-foot span:last-child{text-align:right}
