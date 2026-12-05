@@ -1,18 +1,21 @@
 ﻿import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { rpc } from '../lib/api'
-import type { SchoolSettings, Term } from '../lib/types'
+import { DEFAULT_BILL_FOOTER_NOTE, type SchoolSettings, type Term } from '../lib/types'
 
 const FALLBACK: SchoolSettings = {
   id: 1,
   school_name: 'El-Elyon Learning Centre',
   address: 'Hwidiem, Asante Akim North, Ghana',
   phone: '',
+  email: '',
   motto: 'Knowledge, Discipline, Service',
   logo_url: null,
   hero_photo_url: null,
   current_academic_year: '2026/2027',
   current_term: 'Term 1',
+  next_term_starts: null,
+  bill_footer_note: DEFAULT_BILL_FOOTER_NOTE,
   receipt_footer_text: 'Thank you for your payment.',
   currency_symbol: 'GH₵',
   allow_overpayment: false,

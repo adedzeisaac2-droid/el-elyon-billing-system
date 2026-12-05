@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { TERMS, type ClassRow, type FeeItem, type Term } from '../../lib/types'
-import { getClasses } from '../../lib/data'
+import { TERMS, type ClassMapRow, type FeeItem, type Term } from '../../lib/types'
+import { getClassMap } from '../../lib/data'
 import { requireToken, rpc } from '../../lib/api'
 import { formatMoney } from '../../lib/format'
 import { PeriodFilter, type Period } from '../../shared/components/PeriodFilter'
@@ -21,7 +21,7 @@ export function FeesPage() {
 
   const [period, setPeriod] = useState<Period>(() => ({ academicYear: settings.current_academic_year, term: settings.current_term }))
   const [feeItems, setFeeItems] = useState<FeeItem[]>([])
-  const [classes, setClasses] = useState<ClassRow[]>([])
+  const [classes, setClasses] = useState<ClassMapRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -52,7 +52,7 @@ export function FeesPage() {
     try {
       const [items, classList] = await Promise.all([
         rpc<any[]>('list_fee_items', { p_token: requireToken(), p_academic_year: period.academicYear, p_term: period.term }),
-        getClasses(),
+        getClassMap(),
       ])
       const mapped = (items ?? []).map((f: any) => ({ ...f, classes: f.class_name ? { name: f.class_name } : null }))
       setFeeItems(mapped as FeeItem[])

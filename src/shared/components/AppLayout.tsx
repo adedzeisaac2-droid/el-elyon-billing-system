@@ -28,7 +28,7 @@ const NAV: NavSection[] = [
     title: 'FEES',
     items: [
       { to: '/fees', label: 'Fee Setup', icon: 'fee', roles: ['admin'] },
-      { to: '/bills', label: 'Bills', icon: 'bill', roles: ['admin'] },
+      { to: '/bills', label: 'Bills', icon: 'bill', roles: ['admin', 'accountant'] },
       { to: '/record-payment', label: 'Record Payment', icon: 'money', roles: ['admin', 'accountant'] },
       { to: '/payments', label: 'Payments', icon: 'receipt', roles: ['admin', 'accountant'] },
     ],
@@ -41,8 +41,14 @@ const NAV: NavSection[] = [
       { to: '/hr', label: 'HR / Transactions', icon: 'chart', roles: ['hr','accountant','admin'] },
     ],
   },
-  { title: 'STAFF', items: [{ to: '/users', label: 'User Accounts', icon: 'users', roles: ['admin'] }] },
-  { title: 'SETTINGS', items: [{ to: '/settings', label: 'School Settings', icon: 'settings', roles: ['admin'] }] },
+  {
+    title: 'SETTINGS',
+    items: [
+      { to: '/classes', label: 'Classes', icon: 'settings', roles: ['admin'] },
+      { to: '/users', label: 'User Accounts', icon: 'users', roles: ['admin'] },
+      { to: '/settings', label: 'School Settings', icon: 'settings', roles: ['admin'] },
+    ],
+  },
   { title: 'ACCOUNT', items: [{ to: '/account', label: 'My Account', icon: 'user', roles: STAFF_ROLES }] },
 ]
 
@@ -56,6 +62,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   '/statistics': { title: 'Statistics', subtitle: 'Collections analysis and exports' },
   '/debtors': { title: 'Debtors List', subtitle: 'Whole-school balances owed, ready to print' },
   '/hr': { title: 'HR / Transactions', subtitle: 'Monitoring of collections and transactions' },
+  '/classes': { title: 'Classes', subtitle: 'Create and manage classes' },
   '/users': { title: 'User Accounts', subtitle: 'Manage staff access' },
   '/settings': { title: 'School Settings', subtitle: 'Branding, term and receipt preferences' },
   '/account': { title: 'My Account', subtitle: 'Your profile and session' },

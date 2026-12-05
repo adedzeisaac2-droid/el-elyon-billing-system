@@ -1,9 +1,23 @@
 ﻿import { rpc, requireToken } from './api'
-import type { ClassRow, Payment, Student, StudentBalance } from './types'
+import type { ClassBillData, ClassMapRow, ClassRow, Payment, Student, StudentBalance } from './types'
 
 export async function getClasses(includeInactive = false): Promise<ClassRow[]> {
   const token = requireToken()
   const data = await rpc<ClassRow[]>('list_classes', { p_token: token, p_include_inactive: includeInactive })
+  return (data ?? []) as ClassRow[]
+}
+
+/** Active classes only, for enrolment/import/billing pickers (admin, accountant, hr). */
+export async function getClassMap(): Promise<ClassMapRow[]> {
+  const token = requireToken()
+  const data = await rpc<ClassMapRow[]>('get_class_map', { p_token: token })
+  return data ?? []
+}
+
+/** Admin class management (includes inactive + counts). */
+export async function listClassesAdmin(): Promise<ClassRow[]> {
+  const token = requireToken()
+  const data = await rpc<ClassRow[]>('list_classes_admin', { p_token: token })
   return (data ?? []) as ClassRow[]
 }
 
@@ -55,6 +69,24 @@ export async function getStudentsDetailed(): Promise<Student[]> {
   return rows
 }
 
+/**
+ * Data for the class-bill PDF flow (migration 006).
+ * The database checks the session token and the staff role.
+ */
+export async function getClassBillData(
+  classId: number,
+  academicYear: string,
+  term: string
+): Promise<ClassBillData> {
+  const token = requireToken()
+  return rpc<ClassBillData>('get_class_bill_data', {
+    p_token: token,
+    p_class_id: classId,
+    p_academic_year: academicYear,
+    p_term: term,
+  })
+}
+
 export interface PaymentQuery {
   from?: string
   to?: string
@@ -71,7 +103,9 @@ export async function getPayments(opts: PaymentQuery = {}): Promise<Payment[]> {
     p_student_id: opts.studentId ?? null,
     p_method: opts.method ?? null,
   })) ?? []).map((row) => {
+    const fullName = row.full_name || `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim()
     row.students = {
+      full_name: fullName,
       first_name: row.first_name ?? '',
       last_name: row.last_name ?? '',
       admission_number: row.admission_number ?? '',
@@ -218,8 +252,7 @@ export async function getHrTransactions(opts: { academicYear?: string; term?: st
 }
 
 export interface BulkImportRow {
-  first_name: string
-  last_name: string
+  full_name: string
   class_name: string
   parent_name: string
   parent_contact: string

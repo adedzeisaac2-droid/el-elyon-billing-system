@@ -276,6 +276,7 @@ export function studentProfileHtml(d: StudentProfileData): string {
 export interface DebtorRow {
   student_id: number
   admission_number: string
+  full_name: string
   first_name: string
   last_name: string
   student_name: string
@@ -286,22 +287,6 @@ export interface DebtorRow {
   parent_contact: string | null
   balance: number
 }
-
-
-export interface DebtorRow {
-  student_id: number
-  admission_number: string
-  first_name: string
-  last_name: string
-  student_name: string
-  class_id: number | null
-  class_name: string | null
-  class_sort: number
-  parent_name: string | null
-  parent_contact: string | null
-  balance: number
-}
-
 export function debtorsListHtml(opts: {
   settings: SchoolSettings
   title: string
@@ -313,7 +298,7 @@ export function debtorsListHtml(opts: {
   const sections = opts.groups.map((g) => {
     const rows = g.items.map((r, i) => `<tr>
       <td>${i + 1}</td>
-      <td>${escapeHtml((r.last_name || '') + ' ' + (r.first_name || ''))}</td>
+      <td>${escapeHtml(r.full_name || (r.last_name || '') + ' ' + (r.first_name || ''))}</td>
       <td>${escapeHtml(r.admission_number || '')}</td>
       <td>${escapeHtml(r.parent_name || '—')}</td>
       <td>${escapeHtml(r.parent_contact || '—')}</td>

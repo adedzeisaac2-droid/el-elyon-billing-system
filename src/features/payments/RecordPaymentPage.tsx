@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState, type FormEvent } from 'react'
-import { getBalances, getClasses } from '../../lib/data'
+import { getBalances, getClassMap } from '../../lib/data'
 import { formatMoney, todayISO } from '../../lib/format'
-import { PAYMENT_METHOD_LABELS, type ClassRow, type PaymentMethod, type StudentBalance } from '../../lib/types'
+import { PAYMENT_METHOD_LABELS, type ClassMapRow, type PaymentMethod, type StudentBalance } from '../../lib/types'
 import { useSettings } from '../../context/SettingsContext'
 import { useToast } from '../../context/ToastContext'
 import { requireToken, rpc } from '../../lib/api'
@@ -16,7 +16,7 @@ interface SavedReceipt { receiptNumber: string; amount: number; studentName: str
 export function RecordPaymentPage() {
   const { settings } = useSettings()
   const toast = useToast()
-  const [classes, setClasses] = useState<ClassRow[]>([])
+  const [classes, setClasses] = useState<ClassMapRow[]>([])
   const [search, setSearch] = useState('')
   const [classId, setClassId] = useState('')
   const [results, setResults] = useState<StudentBalance[]>([])
@@ -31,7 +31,7 @@ export function RecordPaymentPage() {
   const [saving, setSaving] = useState(false)
   const [receipt, setReceipt] = useState<SavedReceipt | null>(null)
 
-  useEffect(() => { getClasses().then(setClasses).catch(() => {}) }, [])
+  useEffect(() => { getClassMap().then(setClasses).catch(() => {}) }, [])
   useEffect(() => {
     let active = true
     setListLoading(true)

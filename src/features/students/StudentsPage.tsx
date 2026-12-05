@@ -5,8 +5,8 @@ import { useSettings } from '../../context/SettingsContext'
 import { useToast } from '../../context/ToastContext'
 import { supabase } from '../../lib/supabase'
 import { extractStoragePath, requireToken, rpc } from '../../lib/api'
-import { bulkImportLearners, getBalances, getClasses, getStudentsDetailed, nextAdmissionNumber, type BulkImportRow, type BulkImportResult } from '../../lib/data'
-import type { ClassRow } from '../../lib/types'
+import { bulkImportLearners, getBalances, getClassMap, getStudentsDetailed, nextAdmissionNumber, type BulkImportRow } from '../../lib/data'
+import type { ClassMapRow } from '../../lib/types'
 import { formatMoney, todayISO } from '../../lib/format'
 import { compressImage } from '../../lib/image'
 import { Icon } from '../../shared/components/Icon'
@@ -21,12 +21,9 @@ interface StudentRow {
   student_id: number
   admission_number: string
   student_name: string
-  first_name: string
-  last_name: string
   class_id: number | null
   class_name: string | null
   photo_url: string | null
-  parent_id: number | null
   is_active: boolean
   total_billed: number
   total_paid: number
@@ -38,8 +35,20 @@ interface StudentRow {
 
 type FilterStatus = 'all' | 'active' | 'inactive' | 'owing'
 
-function validateGhanaPhone(raw: string): boolean {
-  return /^0\d{9}$/.test(raw.trim())
+function validateGhanaPhone(raw: string): boolean { return /^0\d{9}$/.test(raw.trim()) }
+function normalizeName(v: string): string { return v.trim().replace(/\s+/g, ' ') }
+function hasTwoNames(v: string): boolean { return normalizeName(v).split(' ').filter(Boolean).length >= 2 }
+
+interface ImportPreviewRow extends BulkImportRow {
+  sourceRow: number
+  error?: string
+}
+
+interface ImportSummary {
+  rows: number
+  imported: number
+  skipped: number
+  errors: Array<{ row: number; error: string; student_name?: string }>
 }
 
 export function StudentsPage() {
@@ -49,7 +58,7 @@ export function StudentsPage() {
   const isAdmin = staff?.role === 'admin'
 
   const [rows, setRows] = useState<StudentRow[]>([])
-  const [classes, setClasses] = useState<ClassRow[]>([])
+  const [classes, setClasses] = useState<ClassMapRow[]>([]) // active classes for pickers/import
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -58,8 +67,7 @@ export function StudentsPage() {
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('all')
 
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
+  const [fullName, setFullName] = useState('')
   const [classId, setClassId] = useState('')
   const [admissionNumber, setAdmissionNumber] = useState('')
   const [dateEnrolled, setDateEnrolled] = useState(todayISO())
@@ -77,43 +85,41 @@ export function StudentsPage() {
 
   // Bulk import
   const [importRows, setImportRows] = useState<BulkImportRow[]>([])
-  const [importErrors, setImportErrors] = useState<Array<{ row: number; error: string; student_name?: string }>>([])
+  const [previewRows, setPreviewRows] = useState<ImportPreviewRow[]>([])
   const [importFileName, setImportFileName] = useState('')
   const [importing, setImporting] = useState(false)
-  const [importResult, setImportResult] = useState<BulkImportResult | null>(null)
+  const [importResult, setImportResult] = useState<ImportSummary | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
       const [classList, studentList, balanceList] = await Promise.all([
-        getClasses(true),
+        getClassMap(),
         getStudentsDetailed(),
         getBalances({ status: 'all' }),
       ])
       setClasses(classList)
       const balanceById = new Map(balanceList.map((b) => [b.student_id, b]))
-      const merged: StudentRow[] = studentList.map((s) => {
+      const merged: StudentRow[] = studentList.map((s: any) => {
         const b = balanceById.get(s.id)
+        const name = (s.full_name || `${s.first_name ?? ''} ${s.last_name ?? ''}`).trim()
         return {
           student_id: s.id,
           admission_number: s.admission_number,
-          student_name: `${s.first_name} ${s.last_name}`.trim(),
-          first_name: s.first_name,
-          last_name: s.last_name,
+          student_name: name,
           class_id: s.class_id,
-          class_name: s.classes?.name ?? b?.class_name ?? null,
+          class_name: s.classes?.name ?? b?.class_name ?? s.class_name ?? null,
           photo_url: s.photo_url,
-          parent_id: s.parent_id,
           is_active: s.is_active,
           total_billed: b?.total_billed ?? 0,
           total_paid: b?.total_paid ?? 0,
           balance: b?.balance ?? 0,
           date_enrolled: s.date_enrolled,
-          parent_name: s.parents?.full_name ?? '',
-          parent_contact: s.parents?.contact_number ?? '',
+          parent_name: s.parents?.full_name ?? s.parent_name ?? '',
+          parent_contact: s.parents?.contact_number ?? s.parent_contact ?? '',
         }
-      })
+      }).sort((a, b) => a.student_name.localeCompare(b.student_name, undefined, { sensitivity: 'base' }))
       setRows(merged)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load students.')
@@ -132,8 +138,7 @@ export function StudentsPage() {
 
   const resetForm = () => {
     setEditingId(null)
-    setFirstName('')
-    setLastName('')
+    setFullName('')
     setClassId('')
     setAdmissionNumber('')
     setDateEnrolled(todayISO())
@@ -150,8 +155,7 @@ export function StudentsPage() {
     const r = rows.find((x) => x.student_id === id)
     if (!r) return
     setEditingId(id)
-    setFirstName(r.first_name)
-    setLastName(r.last_name)
+    setFullName(r.student_name)
     setClassId(r.class_id ? String(r.class_id) : '')
     setAdmissionNumber(r.admission_number)
     setDateEnrolled(r.date_enrolled || todayISO())
@@ -164,21 +168,71 @@ export function StudentsPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const downloadTemplate = () => {
-    const learners = [
-      ['first_name', 'last_name', 'class_name', 'parent_name', 'parent_contact', 'admission_number', 'date_enrolled'],
-      ['Ama', 'Mensah', 'Creche', 'Kofi Mensah', '0241234567', '', todayISO()],
-      ['', '', '', '', '', '', ''],
-      ['', '', '', '', '', '', ''],
-      ['', '', '', '', '', '', ''],
-    ]
-    const ws = XLSX.utils.aoa_to_sheet(learners)
-    ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 18 }, { wch: 14 }]
-    const classesSheet = XLSX.utils.aoa_to_sheet([['class_name'], ...classes.filter((c) => c.is_active).map((c) => [c.name])])
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Learners')
-    XLSX.utils.book_append_sheet(wb, classesSheet, 'Classes')
-    XLSX.writeFile(wb, 'learners-import-template.xlsx')
+  const downloadTemplate = async () => {
+    const active = classes
+    try {
+      const { default: ExcelJS } = await import('exceljs')
+      const workbook = new ExcelJS.Workbook()
+      const learners = workbook.addWorksheet('Learners')
+      learners.columns = [
+        { header: 'full_name', key: 'full_name', width: 28 },
+        { header: 'class', key: 'class', width: 16 },
+        { header: 'admission_number', key: 'admission_number', width: 20 },
+        { header: 'date_enrolled', key: 'date_enrolled', width: 16, style: { numFmt: 'yyyy-mm-dd' } },
+        { header: 'parent_name', key: 'parent_name', width: 24 },
+        { header: 'parent_contact', key: 'parent_contact', width: 18, style: { numFmt: '@' } },
+      ]
+      const example = learners.addRow({
+        full_name: 'EXAMPLE Ama Serwaa Mensah',
+        class: active[0]?.name ?? '',
+        admission_number: '',
+        date_enrolled: new Date(`${todayISO()}T00:00:00`),
+        parent_name: 'Kofi Mensah',
+        parent_contact: '0241234567',
+      })
+      example.getCell('full_name').font = { italic: true, color: { argb: 'FF777777' } }
+      for (let row = 3; row <= 500; row++) learners.getCell(row, 6).numFmt = '@'
+
+      const helper = workbook.addWorksheet('_ClassList')
+      helper.getCell('A1').value = 'class_name'
+      active.forEach((classRow, index) => { helper.getCell(index + 2, 1).value = classRow.name })
+      helper.state = 'veryHidden'
+      const classRangeEnd = Math.max(2, active.length + 1)
+      workbook.definedNames.add(`'_ClassList'!$A$2:$A$${classRangeEnd}`, 'ActiveClassNames')
+      for (let row = 2; row <= 500; row++) {
+        learners.getCell(row, 2).dataValidation = {
+          type: 'list',
+          allowBlank: true,
+          formulae: ['ActiveClassNames'],
+          showErrorMessage: true,
+          errorTitle: 'Choose an active class',
+          error: 'Choose a class from the active class list.',
+        }
+      }
+
+      const reference = workbook.addWorksheet('Classes (reference only)')
+      reference.mergeCells('A1:B1')
+      reference.getCell('A1').value = 'Classes are added on the Classes page of the portal. This sheet is for reference only and is not imported.'
+      reference.getCell('A1').alignment = { wrapText: true }
+      reference.getRow(1).height = 32
+      reference.addRow(['Class name', 'Order'])
+      active.forEach((classRow) => reference.addRow([classRow.name, classRow.sort_order]))
+      reference.columns = [{ width: 72 }, { width: 12 }]
+      await reference.protect('', { selectLockedCells: true, selectUnlockedCells: true })
+
+      const buffer = await workbook.xlsx.writeBuffer()
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'learners-import-template.xlsx'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not create the Excel template.')
+    }
   }
 
   const normalizePhone = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, '')
@@ -201,7 +255,8 @@ export function StudentsPage() {
     if (!file) return
     setImportFileName(file.name)
     setImportResult(null)
-    setImportErrors([])
+    setImportRows([])
+    setPreviewRows([])
     try {
       const ext = file.name.toLowerCase()
       if (!ext.endsWith('.xlsx') && !ext.endsWith('.csv')) throw new Error('Please select a .xlsx or .csv file.')
@@ -209,45 +264,74 @@ export function StudentsPage() {
       const data = await file.arrayBuffer()
       const wb = XLSX.read(data, { type: 'array', cellDates: true })
       const ws = wb.Sheets['Learners'] || wb.Sheets[wb.SheetNames[0]]
-      const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' })
-      if (raw.length > 500) throw new Error('Import limit is 500 rows per upload.')
-      const classNames = new Set(classes.filter((c) => c.is_active).map((c) => c.name.trim().toLowerCase()))
+      const headerRows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '', blankrows: true })
+      const cols = (headerRows[0] ?? []).map((value) => String(value).toLowerCase().trim())
+      if (cols.includes('first_name') || cols.includes('last_name')) {
+        throw new Error('This template is out of date. Download a new template and use the full_name column.')
+      }
+      if (!cols.includes('full_name')) throw new Error('The file must include a full_name column.')
+      const raw = headerRows.slice(1).map((cells) =>
+        Object.fromEntries(cols.map((column, index) => [column, cells[index] ?? '']))
+      )
+      if (raw.filter((row) => Object.values(row).some((value) => String(value).trim() !== '')).length > 500) {
+        throw new Error('Import limit is 500 rows per upload.')
+      }
+
+      const classNames = new Set(classes.map((c) => c.name.trim().toLowerCase()))
       const existingAdmissions = new Set(rows.map((r) => r.admission_number.trim().toLowerCase()))
       const seenAdmissions = new Set<string>()
       const parsed: BulkImportRow[] = []
-      const errs: Array<{ row: number; error: string; student_name?: string }> = []
+      const preview: ImportPreviewRow[] = []
+
       raw.forEach((r, i) => {
-        const rowNum = i + 2 // header is row 1
-        const first_name = String(r.first_name ?? '').trim()
-        const last_name = String(r.last_name ?? '').trim()
-        const class_name = String(r.class_name ?? '').trim()
+        const sourceRow = i + 2
+        const full_name = normalizeName(String(r.full_name ?? ''))
+        const class_name = String(r.class ?? r.class_name ?? '').trim()
         const parent_name = String(r.parent_name ?? '').trim()
         const parent_contact = normalizePhone(r.parent_contact)
         const admission_number = String(r.admission_number ?? '').trim()
         const date_enrolled = normalizeDate(r.date_enrolled)
-        const name = `${first_name} ${last_name}`.trim() || '(no name)'
-        const isBlank = !first_name && !last_name && !class_name && !parent_name && !parent_contact && !admission_number && String(r.date_enrolled ?? '').trim() === ''
-        if (isBlank) return
+
+        const isExample = /^example\s+/i.test(full_name)
+        const isBlank = !full_name && !class_name && !parent_name && !parent_contact && !admission_number && String(r.date_enrolled ?? '').trim() === ''
+        if (isBlank || isExample) return
+
         let err = ''
-        if (!first_name) err = 'First name is required.'
-        else if (!last_name) err = 'Last name is required.'
+        if (!hasTwoNames(full_name)) err = 'Full name must have at least two names.'
         else if (!class_name) err = 'Class is required.'
-        else if (!classNames.has(class_name.toLowerCase())) err = `Class "${class_name}" was not found (must match an active class).`
+        else if (!classNames.has(class_name.toLowerCase())) err = `Class '${class_name}' does not exist. Ask the admin to add it on the Classes page first.`
         else if (!parent_name) err = 'Parent/guardian name is required.'
         else if (!/^0\d{9}$/.test(parent_contact)) err = 'Parent contact must be 10 digits starting with 0.'
         else if (admission_number && existingAdmissions.has(admission_number.toLowerCase())) err = 'Admission number already exists.'
         else if (admission_number && seenAdmissions.has(admission_number.toLowerCase())) err = 'Duplicate admission number in file.'
-        else if (!/^\d{4}-\d{2}-\d{2}$/.test(date_enrolled)) err = 'Date enrolled is invalid (use YYYY-MM-DD).'
-        if (err) { errs.push({ row: rowNum, error: err, student_name: name }); return }
-        if (admission_number) seenAdmissions.add(admission_number.toLowerCase())
-        parsed.push({ first_name, last_name, class_name, parent_name, parent_contact, admission_number: admission_number || undefined, date_enrolled })
+        else {
+          const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date_enrolled) ? new Date(`${date_enrolled}T00:00:00Z`) : null
+          if (!parsedDate || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date_enrolled) {
+            err = 'Date enrolled is invalid (use YYYY-MM-DD).'
+          }
+        }
+        const previewRow: ImportPreviewRow = {
+          sourceRow,
+          full_name,
+          class_name,
+          parent_name,
+          parent_contact,
+          admission_number: admission_number || undefined,
+          date_enrolled,
+          ...(err ? { error: err } : {}),
+        }
+        preview.push(previewRow)
+        if (!err) {
+          if (admission_number) seenAdmissions.add(admission_number.toLowerCase())
+          parsed.push({ full_name, class_name, parent_name, parent_contact, admission_number: admission_number || undefined, date_enrolled })
+        }
       })
       setImportRows(parsed)
-      setImportErrors(errs)
-      if (parsed.length === 0 && errs.length === 0) toast.error('No learner rows found in the file.')
+      setPreviewRows(preview)
+      if (preview.length === 0) toast.error('No learner rows found in the file.')
     } catch (err) {
       setImportRows([])
-      setImportErrors([])
+      setPreviewRows([])
       toast.error(err instanceof Error ? err.message : 'Could not read the file.')
     } finally {
       e.target.value = ''
@@ -260,17 +344,37 @@ export function StudentsPage() {
     setImportResult(null)
     try {
       const result = await bulkImportLearners(importRows)
-      setImportResult(result)
+      const validPreviewRows = previewRows.filter((row) => !row.error)
+      const serverErrors = result.errors?.map((rowError) => ({
+        row: validPreviewRows[rowError.row - 1]?.sourceRow ?? rowError.row + 1,
+        error: rowError.error,
+        student_name: rowError.student_name,
+      })) ?? []
+      const serverErrorByRow = new Map(serverErrors.map((rowError) => [rowError.row, rowError]))
+      setPreviewRows((previous) => previous.map((row) => {
+        const serverError = serverErrorByRow.get(row.sourceRow)
+        return serverError ? { ...row, error: serverError.error } : row
+      }))
+      const localSkipped = previewRows.filter((row) => row.error).length
+      setImportResult({
+        rows: previewRows.length,
+        imported: result.imported,
+        skipped: localSkipped + result.skipped,
+        errors: [
+          ...previewRows.filter((row) => row.error).map((row) => ({
+            row: row.sourceRow,
+            error: row.error ?? '',
+            student_name: row.full_name || '(no name)',
+          })),
+          ...serverErrors,
+        ],
+      })
+      setImportRows([])
       if (result.imported > 0) {
         toast.success(`Imported ${result.imported} learner(s).`)
-        setImportRows([])
-        setImportFileName('')
         await load()
       } else {
         toast.error('No learners were imported.')
-      }
-      if (result.errors?.length) {
-        setImportErrors((prev) => [...prev, ...result.errors.map((er) => ({ row: er.row, error: er.error, student_name: er.student_name }))])
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not import learners.')
@@ -296,8 +400,9 @@ export function StudentsPage() {
 
   const validate = (): boolean => {
     const next: Record<string, string> = {}
-    if (!firstName.trim()) next.firstName = 'First name is required.'
-    if (!lastName.trim()) next.lastName = 'Last name is required.'
+    const name = normalizeName(fullName)
+    if (!name) next.fullName = 'Full name is required.'
+    else if (!hasTwoNames(name)) next.fullName = 'Enter at least two names, for example Ama Serwaa Mensah.'
     if (!classId) next.classId = 'Select a class.'
     if (!admissionNumber.trim()) next.admissionNumber = 'Admission number is required.'
     if (!parentName.trim()) next.parentName = 'Parent/guardian name is required.'
@@ -328,11 +433,10 @@ export function StudentsPage() {
         }
       }
 
-      await rpc('save_student', {
+      await rpc('save_student_full', {
         p_token: token,
         p_student_id: editingId,
-        p_first_name: firstName.trim(),
-        p_last_name: lastName.trim(),
+        p_full_name: normalizeName(fullName),
         p_class_id: Number(classId),
         p_admission_number: admissionNumber.trim(),
         p_date_enrolled: dateEnrolled || null,
@@ -365,7 +469,6 @@ export function StudentsPage() {
     if (deleteConfirm.trim() !== deleteTarget.admission_number) { toast.error('Admission number does not match.'); return }
     try {
       const token = requireToken()
-      // remove photo (best effort) via admin function
       if (deleteTarget.photo_url) {
         const path = extractStoragePath(deleteTarget.photo_url, 'student-photos')
         if (path) { try { await rpc('admin_delete_storage_object', { p_token: token, p_bucket: 'student-photos', p_object_path: path }) } catch { /* ignore */ } }
@@ -438,15 +541,11 @@ export function StudentsPage() {
 
       <form onSubmit={handleSave}>
         <div className="form-grid">
-          <div className="field">
-            <label htmlFor="first_name">First name</label>
-            <input id="first_name" className={errors.firstName ? 'input-error' : undefined} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-            {errors.firstName && <span className="field-error">{errors.firstName}</span>}
-          </div>
-          <div className="field">
-            <label htmlFor="last_name">Last name</label>
-            <input id="last_name" className={errors.lastName ? 'input-error' : undefined} value={lastName} onChange={(e) => setLastName(e.target.value)} />
-            {errors.lastName && <span className="field-error">{errors.lastName}</span>}
+          <div className="field full">
+            <label htmlFor="full_name">Full name</label>
+            <input id="full_name" className={errors.fullName ? 'input-error' : undefined} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Ama Serwaa Mensah" />
+            <small className="muted">Enter the full name, for example Ama Serwaa Mensah.</small>
+            {errors.fullName && <span className="field-error">{errors.fullName}</span>}
           </div>
           <div className="field">
             <label htmlFor="class">Class</label>
@@ -498,43 +597,56 @@ export function StudentsPage() {
       <div className="panel-heading">
         <div>
           <h3>Bulk import learners</h3>
-          <p className="muted">Download the Excel template, fill it in, then upload it. Only valid rows are imported.</p>
+          <p className="muted">Download the Excel template, fill it in, then upload it. Only valid rows are imported. Classes are not created by import.</p>
         </div>
       </div>
       <div className="row wrap" style={{ gap: 10, marginBottom: 12 }}>
         <button type="button" className="btn btn-light" onClick={downloadTemplate}><Icon name="download" size={16} /> Download import template</button>
         <label className="btn btn-outline" style={{ cursor: 'pointer' }}>
-          <Icon name="upload" size={16} /> Import learners from Excel
+          <Icon name="upload" size={16} /> Import learners (.xlsx or .csv)
           <input type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" onChange={handleImportFile} style={{ display: 'none' }} />
         </label>
         {importFileName && <span className="muted small">File: {importFileName}</span>}
       </div>
-      {(importRows.length > 0 || importErrors.length > 0) && (
+      {previewRows.length > 0 && (
         <div className="stack" style={{ gap: 10 }}>
           <div className="row wrap" style={{ gap: 10 }}>
-            <span className="pill pill-green">Ready to import: {importRows.length}</span>
-            <span className={`pill ${importErrors.length ? 'pill-red' : 'pill-gray'}`}>Rows with errors: {importErrors.length}</span>
+            <span className="pill pill-gray">Rows: {importResult?.rows ?? previewRows.length}</span>
+            <span className="pill pill-green">Imported: {importResult?.imported ?? 0}</span>
+            <span className={`pill ${(importResult?.skipped ?? previewRows.filter((row) => row.error).length) ? 'pill-red' : 'pill-gray'}`}>
+              Skipped: {importResult?.skipped ?? previewRows.filter((row) => row.error).length}
+            </span>
             {importRows.length > 0 && <button type="button" className="btn btn-primary" onClick={runImport} disabled={importing}>{importing ? 'Importing…' : `Import ${importRows.length} learner(s)`}</button>}
           </div>
-          {importRows.length > 0 && (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead><tr><th>First name</th><th>Last name</th><th>Class</th><th>Parent</th><th>Contact</th><th>Admission No.</th><th>Date enrolled</th></tr></thead>
-                <tbody>{importRows.slice(0, 20).map((r, i) => (<tr key={i}><td>{r.first_name}</td><td>{r.last_name}</td><td>{r.class_name}</td><td>{r.parent_name}</td><td>{r.parent_contact}</td><td>{r.admission_number || '(auto)'}</td><td>{r.date_enrolled}</td></tr>))}</tbody>
-              </table>
-              {importRows.length > 20 && <p className="muted small" style={{ marginTop: 8 }}>Showing first 20 of {importRows.length} valid rows.</p>}
-            </div>
-          )}
-          {importErrors.length > 0 && (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Row</th><th>Full name</th><th>Class</th><th>Parent</th><th>Contact</th><th>Admission No.</th><th>Date enrolled</th><th>Status</th></tr></thead>
+              <tbody>{previewRows.map((row) => (
+                <tr key={row.sourceRow}>
+                  <td>{row.sourceRow}</td>
+                  <td>{row.full_name || '(no name)'}</td>
+                  <td>{row.class_name || '—'}</td>
+                  <td>{row.parent_name || '—'}</td>
+                  <td>{row.parent_contact || '—'}</td>
+                  <td>{row.admission_number || '(auto)'}</td>
+                  <td>{row.date_enrolled}</td>
+                  <td>{row.error ? <span className="field-error">{row.error}</span> : <span className="badge badge-active">OK</span>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {(importResult?.errors.length ?? 0) > 0 || (!importResult && previewRows.some((row) => row.error)) ? (
             <div className="notice notice-red">
-              <strong>Rows with errors (not imported)</strong>
+              <strong>Errors (not imported)</strong>
               <ul style={{ margin: '8px 0 0 18px' }}>
-                {importErrors.slice(0, 30).map((er, i) => <li key={i}>Row {er.row}{er.student_name ? ` (${er.student_name})` : ''}: {er.error}</li>)}
+                {(importResult?.errors ?? previewRows.filter((row) => row.error).map((row) => ({
+                  row: row.sourceRow,
+                  error: row.error ?? '',
+                  student_name: row.full_name || '(no name)',
+                }))).map((er, i) => <li key={`${er.row}-${i}`}>Row {er.row}{er.student_name ? ` (${er.student_name})` : ''}: {er.error}</li>)}
               </ul>
-              {importErrors.length > 30 && <p className="small">Showing first 30 errors.</p>}
             </div>
-          )}
-          {importResult && <p className="muted small">Last import: {importResult.imported} imported, {importResult.skipped} skipped.</p>}
+          ) : null}
         </div>
       )}
     </div>
@@ -611,7 +723,7 @@ export function StudentsPage() {
                   <tr key={r.student_id}>
                     <td className="cell-primary" data-label="Student">
                       <div className="row" style={{ gap: 10 }}>
-                        {r.photo_url ? <img className="thumb" src={r.photo_url} alt="" /> : <div className="thumb">{r.first_name.charAt(0)}</div>}
+                        {r.photo_url ? <img className="thumb" src={r.photo_url} alt="" /> : <div className="thumb">{(r.student_name || '?').charAt(0)}</div>}
                         <span>{r.student_name}</span>
                       </div>
                     </td>

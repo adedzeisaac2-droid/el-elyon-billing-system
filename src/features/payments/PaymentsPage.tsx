@@ -17,7 +17,7 @@ import { requireToken, rpc } from '../../lib/api'
 const METHOD_OPTIONS: PaymentMethod[] = ['cash', 'bank', 'momo_manual', 'other']
 
 function studentName(p: Payment): string {
-  return `${p.students?.first_name ?? ''} ${p.students?.last_name ?? ''}`.trim() || '—'
+  return p.students?.full_name || `${p.students?.first_name ?? ''} ${p.students?.last_name ?? ''}`.trim() || '—'
 }
 
 export function PaymentsPage() {

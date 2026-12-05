@@ -18,7 +18,7 @@ interface GroupRow {
 function studentName(p: Payment): string {
   const s = p.students
   if (!s) return '—'
-  return `${s.first_name} ${s.last_name}`.trim() || '—'
+  return s.full_name || `${s.first_name} ${s.last_name}`.trim() || '—'
 }
 
 function className(p: Payment): string {

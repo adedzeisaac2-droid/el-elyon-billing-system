@@ -15,6 +15,7 @@ import { UsersPage } from './features/users/UsersPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { AccountPage } from './features/account/AccountPage'
 import { ParentDashboard } from './features/parent/ParentDashboard'
+import { ClassesPage } from './features/classes/ClassesPage'
 
 export function App() {
   return (
@@ -29,13 +30,14 @@ export function App() {
         <Route path="/dashboard" element={<DashboardHome />} />
         <Route path="/students" element={<StudentsPage />} />
         <Route path="/fees" element={<RoleRoute roles={['admin']}><FeesPage /></RoleRoute>} />
-        <Route path="/bills" element={<RoleRoute roles={['admin']}><BillsPage /></RoleRoute>} />
+        <Route path="/bills" element={<RoleRoute roles={['admin', 'accountant']}><BillsPage /></RoleRoute>} />
         <Route path="/record-payment" element={<RoleRoute roles={['admin', 'accountant']}><RecordPaymentPage /></RoleRoute>} />
         <Route path="/payments" element={<RoleRoute roles={['admin', 'accountant']}><PaymentsPage /></RoleRoute>} />
         <Route path="/statistics" element={<RoleRoute roles={['admin']}><StatisticsPage /></RoleRoute>} />
         <Route path="/debtors" element={<RoleRoute roles={['admin']}><DebtorsPage /></RoleRoute>} />
         <Route path="/hr" element={<RoleRoute roles={['hr', 'accountant', 'admin']}><HrDashboard /></RoleRoute>} />
         <Route path="/users" element={<RoleRoute roles={['admin']}><UsersPage /></RoleRoute>} />
+        <Route path="/classes" element={<RoleRoute roles={['admin']}><ClassesPage /></RoleRoute>} />
         <Route path="/settings" element={<RoleRoute roles={['admin']}><SettingsPage /></RoleRoute>} />
         <Route path="/account" element={<AccountPage />} />
       </Route>

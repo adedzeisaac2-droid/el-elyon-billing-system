@@ -93,12 +93,24 @@ export function formatMethod(method: string | null | undefined): string {
 // Converts a number into words (used on printed bills).
 export function amountInWords(amount: number, currencyName = 'cedis'): string {
   const total = Math.abs(Number(amount) || 0)
-  const whole = Math.floor(total)
-  const pesewas = Math.round((total - whole) * 100)
+  let whole = Math.floor(total)
+  let pesewas = Math.round((total - whole) * 100)
+  // Guard against floating point rounding (e.g. 25.999 -> 100 pesewas).
+  if (pesewas >= 100) {
+    whole += 1
+    pesewas = 0
+  }
 
-  let out = `${numberToWords(whole)} ${currencyName}`
-  if (pesewas > 0) out += ` and ${numberToWords(pesewas)} pesewas`
-  return `${out} only`
+  const currency = whole === 1 ? singular(currencyName) : currencyName
+  let out = `${numberToWords(whole)} ${currency}`
+  if (pesewas > 0) {
+    out += ` and ${numberToWords(pesewas)} ${pesewas === 1 ? 'pesewa' : 'pesewas'}`
+  }
+  return `${capitalise(out)} only`
+}
+
+function singular(word: string): string {
+  return word.endsWith('s') ? word.slice(0, -1) : word
 }
 
 function capitalise(s: string): string {
@@ -110,16 +122,16 @@ function numberToWords(num: number): string {
     'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
   const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
 
-  if (num < 20) return capitalise(ones[num])
+  if (num < 20) return ones[num]
   if (num < 100) {
     const t = Math.floor(num / 10)
     const r = num % 10
-    return capitalise(tens[t] + (r ? `-${ones[r]}` : ''))
+    return tens[t] + (r ? `-${ones[r]}` : '')
   }
   if (num < 1000) {
     const h = Math.floor(num / 100)
     const r = num % 100
-    return `${capitalise(ones[h])} hundred${r ? ` ${numberToWords(r)}` : ''}`
+    return `${ones[h]} hundred${r ? ` and ${numberToWords(r)}` : ''}`
   }
   if (num < 1_000_000) {
     const th = Math.floor(num / 1000)

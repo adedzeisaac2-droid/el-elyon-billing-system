@@ -11,14 +11,10 @@ import { EmptyState, ErrorBlock, LoadingBlock, PageHeader } from '../../shared/c
 import { printDocument } from '../print/printEngine'
 import { debtorsListHtml, type DebtorRow } from '../print/printers'
 
-const CLASS_ORDER = ['Nursery', 'KG 1', 'KG 2', 'Basic 1', 'Basic 2', 'Basic 3', 'Basic 4', 'Basic 5', 'Basic 6']
-
 function classSortIndex(name: string | null, classes: ClassRow[]): number {
   if (!name) return 999
-  const idx = CLASS_ORDER.indexOf(name)
-  if (idx >= 0) return idx
   const found = classes.find((c) => c.name === name)
-  return found ? found.sort_order + 100 : 500
+  return found?.sort_order ?? 999
 }
 
 export function DebtorsPage() {
@@ -61,9 +57,7 @@ export function DebtorsPage() {
       const ca = classSortIndex(a.class_name, classes)
       const cb = classSortIndex(b.class_name, classes)
       if (ca !== cb) return ca - cb
-      const ln = (a.last_name || '').localeCompare(b.last_name || '')
-      if (ln !== 0) return ln
-      return (a.first_name || '').localeCompare(b.first_name || '')
+      return (a.full_name || a.student_name || '').localeCompare(b.full_name || b.student_name || '', undefined, { sensitivity: 'base' })
     })
     const map = new Map<string, DebtorRow[]>()
     for (const r of sorted) {
@@ -87,7 +81,7 @@ export function DebtorsPage() {
     for (const g of grouped) {
       for (let i = 0; i < g.items.length; i++) {
         const r = g.items[i]
-        out.push([g.className, i + 1, `${r.last_name} ${r.first_name}`.trim(), r.admission_number, r.parent_name || '', r.parent_contact || '', Number(r.balance || 0).toFixed(2)])
+        out.push([g.className, i + 1, r.full_name || r.student_name, r.admission_number, r.parent_name || '', r.parent_contact || '', Number(r.balance || 0).toFixed(2)])
       }
       out.push([g.className, '', 'CLASS SUBTOTAL', '', '', '', g.total.toFixed(2)])
     }
@@ -154,7 +148,7 @@ export function DebtorsPage() {
                       {g.items.map((r, i) => (
                         <tr key={r.student_id}>
                           <td data-label="No.">{i + 1}</td>
-                          <td className="cell-primary" data-label="Student Name">{r.last_name} {r.first_name}</td>
+                          <td className="cell-primary" data-label="Student Name">{r.full_name || r.student_name}</td>
                           <td data-label="Admission No.">{r.admission_number}</td>
                           <td data-label="Parent Name">{r.parent_name || '—'}</td>
                           <td data-label="Parent Contact">{r.parent_contact || '—'}</td>

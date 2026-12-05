@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext'
 import { supabase } from '../../lib/supabase'
 import { activateTerm, clearSchoolData, exportBackup, getTermPreview, type TermPreview } from '../../lib/data'
 import { compressImage } from '../../lib/image'
-import { type Term } from '../../lib/types'
+import { DEFAULT_BILL_FOOTER_NOTE, type Term } from '../../lib/types'
 import { Icon } from '../../shared/components/Icon'
 import { ErrorBlock, PageHeader, SuccessBlock } from '../../shared/components/ui'
 import * as XLSX from 'xlsx'
@@ -14,9 +14,12 @@ interface SettingsForm {
   school_name: string
   address: string
   phone: string
+  email: string
   motto: string
   current_academic_year: string
   current_term: Term
+  next_term_starts: string
+  bill_footer_note: string
   receipt_footer_text: string
   currency_symbol: string
   allow_overpayment: boolean
@@ -41,9 +44,12 @@ export function SettingsPage() {
     school_name: settings.school_name,
     address: settings.address,
     phone: settings.phone,
+    email: settings.email ?? '',
     motto: settings.motto,
     current_academic_year: settings.current_academic_year,
     current_term: settings.current_term,
+    next_term_starts: settings.next_term_starts ?? '',
+    bill_footer_note: settings.bill_footer_note ?? DEFAULT_BILL_FOOTER_NOTE,
     receipt_footer_text: settings.receipt_footer_text,
     currency_symbol: settings.currency_symbol,
     allow_overpayment: settings.allow_overpayment,
@@ -79,9 +85,12 @@ export function SettingsPage() {
       school_name: settings.school_name,
       address: settings.address,
       phone: settings.phone,
+      email: settings.email ?? '',
       motto: settings.motto,
       current_academic_year: settings.current_academic_year,
       current_term: settings.current_term,
+      next_term_starts: settings.next_term_starts ?? '',
+      bill_footer_note: settings.bill_footer_note ?? DEFAULT_BILL_FOOTER_NOTE,
       receipt_footer_text: settings.receipt_footer_text,
       currency_symbol: settings.currency_symbol,
       allow_overpayment: settings.allow_overpayment,
@@ -214,6 +223,10 @@ export function SettingsPage() {
               <label htmlFor="school-phone">Phone</label>
               <input id="school-phone" type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="e.g. 0241234567" />
             </div>
+            <div className="field">
+              <label htmlFor="school-email">Email</label>
+              <input id="school-email" type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="e.g. info@school.edu.gh" />
+            </div>
             <div className="field full">
               <label htmlFor="school-address">Address</label>
               <input id="school-address" type="text" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
@@ -235,9 +248,21 @@ export function SettingsPage() {
               </div>
             </div>
 
+            <div className="field">
+              <label htmlFor="next-term-starts">Next term starts</label>
+              <input id="next-term-starts" type="date" value={form.next_term_starts} onChange={(e) => setForm((f) => ({ ...f, next_term_starts: e.target.value }))} />
+              <small className="muted">Shown as "NEXT TERM" on the printed class bills.</small>
+            </div>
+
             <div className="field full">
               <label htmlFor="receipt-footer">Receipt footer text</label>
               <textarea id="receipt-footer" value={form.receipt_footer_text} onChange={(e) => setForm((f) => ({ ...f, receipt_footer_text: e.target.value }))} placeholder="e.g. Thank you for your payment." />
+            </div>
+
+            <div className="field full">
+              <label htmlFor="bill-footer-note">Bill footer note</label>
+              <textarea id="bill-footer-note" value={form.bill_footer_note} onChange={(e) => setForm((f) => ({ ...f, bill_footer_note: e.target.value }))} placeholder={DEFAULT_BILL_FOOTER_NOTE} />
+              <small className="muted">Printed in the "School account information / other notes" box on class bill PDFs.</small>
             </div>
 
             <div className="field">

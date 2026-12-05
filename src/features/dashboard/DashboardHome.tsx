@@ -42,7 +42,7 @@ const PIE_COLORS = ['#6d28d9', '#2563eb', '#16a34a', '#ea580c', '#dc2626', '#089
 function studentName(p: Payment): string {
   const s = p.students
   if (!s) return '—'
-  return `${s.first_name} ${s.last_name}`.trim() || '—'
+  return s.full_name || `${s.first_name} ${s.last_name}`.trim() || '—'
 }
 
 function sumAmount(rows: Payment[]): number {

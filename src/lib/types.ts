@@ -16,6 +16,9 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   other: 'Other',
 }
 
+export const DEFAULT_BILL_FOOTER_NOTE =
+  'Payments can be made by mobile money. Kindly note that fees must be paid before the school reopens.'
+
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrator',
   accountant: 'Accountant',
@@ -37,11 +40,14 @@ export interface SchoolSettings {
   school_name: string
   address: string
   phone: string
+  email?: string | null
   motto: string
   logo_url: string | null
   hero_photo_url?: string | null
   current_academic_year: string
   current_term: Term
+  next_term_starts?: string | null
+  bill_footer_note?: string | null
   receipt_footer_text: string
   currency_symbol: string
   allow_overpayment: boolean
@@ -55,6 +61,14 @@ export interface ClassRow {
   sort_order: number
   is_active: boolean
   created_at: string
+  students_count?: number
+  fee_items_count?: number
+}
+
+export interface ClassMapRow {
+  id: number
+  name: string
+  sort_order: number
 }
 
 export interface FeeItem {
@@ -81,6 +95,8 @@ export interface Student {
   id: number
   first_name: string
   last_name: string
+  /** Added by migration 005. Kept optional so older databases still work. */
+  full_name?: string | null
   class_id: number | null
   photo_url: string | null
   parent_id: number | null
@@ -133,6 +149,38 @@ export interface BillItem {
   amount: number
 }
 
+// ---- Class bill PDF data returned by get_class_bill_data (006) ----
+export interface ClassBillItemLine {
+  description: string
+  amount: number
+}
+
+export interface ClassBillRecord {
+  id: number
+  term: string
+  academic_year: string
+  total_amount: number
+  items: ClassBillItemLine[]
+}
+
+export interface ClassBillStudent {
+  student_id: number
+  full_name: string
+  admission_number: string
+  bill: ClassBillRecord | null
+  arrears: number
+  term_paid: number
+  total_paid: number
+  balance_due: number
+}
+
+export interface ClassBillData {
+  settings: SchoolSettings
+  class_id: number
+  class_name: string
+  students: ClassBillStudent[]
+}
+
 export interface Payment {
   id: number
   student_id: number
@@ -144,12 +192,13 @@ export interface Payment {
   recorded_by: string | null
   created_at: string
   receipt_number?: string | null
+  full_name?: string
   first_name?: string
   last_name?: string
   admission_number?: string
   class_name?: string | null
   recorded_by_name?: string | null
-  students?: { first_name: string; last_name: string; admission_number: string; classes?: { name: string } | null } | null
+  students?: { full_name?: string; first_name: string; last_name: string; admission_number: string; classes?: { name: string } | null } | null
   receipts?: { receipt_number: string } | null
   profiles?: { full_name: string } | null
 }
